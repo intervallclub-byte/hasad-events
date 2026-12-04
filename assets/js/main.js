@@ -4,6 +4,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 const P = 'assets/img/photos/';
+// the single-file build (tools/build_single.py) embeds images and maps paths to data URIs here
+const asset = (p) => (window.HASAD_ASSETS && window.HASAD_ASSETS[p]) || p;
 
 /* ---------------- project data (gallery modal) ---------------- */
 const PROJECTS = {
@@ -196,8 +198,11 @@ const navIO = new IntersectionObserver(
       raf = requestAnimationFrame(() => {
         raf = 0;
         const r = tilt.getBoundingClientRect();
-        const x = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
-        const y = (e.clientY - (r.top + r.height / 2)) / window.innerHeight;
+        // only react while the logo is on screen; otherwise the far-away offset flips it upside down
+        if (r.bottom < 0 || r.top > window.innerHeight) return;
+        const clamp = (v) => Math.max(-1, Math.min(1, v));
+        const x = clamp((e.clientX - (r.left + r.width / 2)) / window.innerWidth);
+        const y = clamp((e.clientY - (r.top + r.height / 2)) / window.innerHeight);
         tilt.style.setProperty('--ry', (x * 16).toFixed(2) + 'deg');
         tilt.style.setProperty('--rx', (-y * 12).toFixed(2) + 'deg');
         const gx = ((e.clientX - r.left) / r.width) * 100;
@@ -235,7 +240,7 @@ const navIO = new IntersectionObserver(
   })();
   if (!canTry) return;
   const boot = () =>
-    import('./bubbles.js')
+    (window.HASAD_IMPORT_BUBBLES ? window.HASAD_IMPORT_BUBBLES() : import('./bubbles.js'))
       .then(({ mountBubbles }) => {
         const small = window.innerWidth < 760;
         const hero = $('#hero-gl');
@@ -475,13 +480,13 @@ $$('[data-reveal]').forEach((el) => {
     if (p.photos) {
       p.photos.forEach(([name, alt], j) => {
         const slide = document.createElement('div');
-        slide.innerHTML = `<img src="${P}${name}-lg.webp" alt="${alt}" ${j > 1 ? 'loading="lazy"' : ''} decoding="async">`;
+        slide.innerHTML = `<img src="${asset(P + name + '-lg.webp')}" alt="${alt}" ${j > 1 ? 'loading="lazy"' : ''} decoding="async">`;
         track.appendChild(slide);
         if (p.photos.length > 1) {
           const b = document.createElement('button');
           b.type = 'button';
           b.setAttribute('aria-label', `Фото ${j + 1}`);
-          b.innerHTML = `<img src="${P}${name}-sm.webp" alt="" loading="lazy">`;
+          b.innerHTML = `<img src="${asset(P + name + '-sm.webp')}" alt="" loading="lazy">`;
           b.addEventListener('click', () => go(j));
           thumbs.appendChild(b);
         }
@@ -490,7 +495,7 @@ $$('[data-reveal]').forEach((el) => {
     } else {
       const [word, obj] = p.type;
       const slide = document.createElement('div');
-      slide.innerHTML = `<div class="modal__type"><span>${word}</span><img src="assets/img/3d/${obj}.webp" alt=""></div>`;
+      slide.innerHTML = `<div class="modal__type"><span>${word}</span><img src="${asset('assets/img/3d/' + obj + '.webp')}" alt=""></div>`;
       track.appendChild(slide);
       total = 1;
     }
